@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- RELEASE BARAN BLÜ V4 — WEB PÚBLICA V4 — 2026-11-24 -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -204,6 +205,8 @@ function api(method,args=[]){
 }
 function setStep(n){state.step=n;prog.forEach((x,i)=>x.classList.toggle("on",i<n));render();window.scrollTo({top:0,behavior:"smooth"});}
 function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function fechaMaxima(){const d=new Date();d.setHours(12,0,0,0);d.setMonth(d.getMonth()+3);return iso(d);}
+function etiquetaFecha(v){if(!v)return "";const d=new Date(v+"T12:00:00");return d.toLocaleDateString("es-PA",{weekday:"short",day:"numeric",month:"short",year:"numeric"});}
 function fechaCerrada(v){
   return state.cierres.some(c=>v>=String(c.desde||"") && v<=String(c.hasta||""));
 }
@@ -225,12 +228,15 @@ function kicker(t){return `<div class="step-kicker">Paso ${state.step} de 4</div
 
 async function cargarBase(){
   try{
-    const [w,c]=await Promise.all([
+    const [w,c,v]=await Promise.all([
       api("getWhatsappNumero"),
-      api("getFechasCerradasPublicas")
+      api("getFechasCerradasPublicas"),
+      api("getVisualConfigPublica")
     ]);
     state.whatsapp=w||"";
     state.cierres=Array.isArray(c)?c:[];
+    if(v)Object.assign(VISUALS,v);
+    render();
   }catch(e){console.warn(e);}
 }
 cargarBase();
@@ -252,12 +258,25 @@ function renderIdentidad(){
       <div class="phone-grid">
         <div class="field">
           <label>Código país</label>
-          <input id="codigoPais" list="countryCodes" value="${esc(state.codigoPais)}" inputmode="tel" placeholder="+507">
-          <datalist id="countryCodes">
-            <option value="+507">Panamá</option><option value="+1">EE. UU. / Canadá</option><option value="+57">Colombia</option>
-            <option value="+34">España</option><option value="+52">México</option><option value="+506">Costa Rica</option>
-            <option value="+503">El Salvador</option><option value="+502">Guatemala</option><option value="+504">Honduras</option>
-          </datalist>
+          <select id="codigoPais">
+            <option value="+507" ${state.codigoPais==="+507"?"selected":""}>🇵🇦 +507 Panamá</option>
+            <option value="+1" ${state.codigoPais==="+1"?"selected":""}>🇺🇸 +1 EE. UU. / Canadá</option>
+            <option value="+57" ${state.codigoPais==="+57"?"selected":""}>🇨🇴 +57 Colombia</option>
+            <option value="+34" ${state.codigoPais==="+34"?"selected":""}>🇪🇸 +34 España</option>
+            <option value="+52" ${state.codigoPais==="+52"?"selected":""}>🇲🇽 +52 México</option>
+            <option value="+506" ${state.codigoPais==="+506"?"selected":""}>🇨🇷 +506 Costa Rica</option>
+            <option value="+503" ${state.codigoPais==="+503"?"selected":""}>🇸🇻 +503 El Salvador</option>
+            <option value="+502" ${state.codigoPais==="+502"?"selected":""}>🇬🇹 +502 Guatemala</option>
+            <option value="+504" ${state.codigoPais==="+504"?"selected":""}>🇭🇳 +504 Honduras</option>
+            <option value="+505" ${state.codigoPais==="+505"?"selected":""}>🇳🇮 +505 Nicaragua</option>
+            <option value="+51" ${state.codigoPais==="+51"?"selected":""}>🇵🇪 +51 Perú</option>
+            <option value="+593" ${state.codigoPais==="+593"?"selected":""}>🇪🇨 +593 Ecuador</option>
+            <option value="+58" ${state.codigoPais==="+58"?"selected":""}>🇻🇪 +58 Venezuela</option>
+            <option value="+54" ${state.codigoPais==="+54"?"selected":""}>🇦🇷 +54 Argentina</option>
+            <option value="+56" ${state.codigoPais==="+56"?"selected":""}>🇨🇱 +56 Chile</option>
+            <option value="+55" ${state.codigoPais==="+55"?"selected":""}>🇧🇷 +55 Brasil</option>
+            <option value="+44" ${state.codigoPais==="+44"?"selected":""}>🇬🇧 +44 Reino Unido</option>
+          </select>
         </div>
         <div class="field">
           <label>Teléfono</label>
@@ -335,9 +354,8 @@ async function confirmarIdentidad(){
 }
 
 function renderReserva(){
-  const fechas=proximasFechas(6);
-  if(!state.fecha && fechas[0]){state.fecha=fechas[0].v;state.fechaLabel=fechas[0].label;}
-  const iconos={Sala:"▱",Terraza:"☂",Booth:"▣",Bar:"▽"};
+  if(state.fecha && !state.fechaLabel)state.fechaLabel=etiquetaFecha(state.fecha);
+  const iconos={Sala:"▱",Terraza:"🌿",Booth:"▣",Bar:"▽"};
   app.innerHTML=`
     ${kicker("Elige tu reserva")}
     <p class="lead">${state.reconocido?`¡Qué gusto verte de nuevo, ${esc(state.nombre)}! `:""}Selecciona personas, fecha, hora y el espacio que prefieres.</p>
@@ -351,7 +369,10 @@ function renderReserva(){
       <div class="visual-panel step2"><img src="${esc(VISUALS.step2)}" alt="Ambiente de Baran Blü"></div>
 
       <div class="section-title">Fecha</div>
-      <div class="date-row">${fechas.map(f=>`<button class="pill ${state.fecha===f.v?"active":""}" data-f="${f.v}" data-l="${f.label}">${f.label}</button>`).join("")}</div>
+      <div class="field">
+        <input type="date" id="fechaReserva" min="${iso(new Date())}" max="${fechaMaxima()}" value="${esc(state.fecha)}">
+        <div class="note">Puedes reservar hasta 3 meses por adelantado.</div>
+      </div>
 
       <div class="section-title">Horario de llegada</div>
       <div class="time-grid">${HORAS.map(h=>`<button class="pill ${state.hora===h?"active":""}" data-h="${h}">${h.replace("pm"," pm")}</button>`).join("")}</div>
@@ -369,7 +390,15 @@ function renderReserva(){
     <div class="visual-panel step3"><img src="${esc(VISUALS.step3)}" alt="Terraza de Baran Blü"></div>
   `;
   document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{state.personas=Number(b.dataset.p);state.espacio="";state.disponibilidad={};renderReserva();cargarDisponibilidad();});
-  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{state.fecha=b.dataset.f;state.fechaLabel=b.dataset.l;state.espacio="";state.disponibilidad={};renderReserva();cargarDisponibilidad();});
+  document.getElementById("fechaReserva").onchange=e=>{
+    const v=e.target.value;
+    if(!v)return;
+    const d=new Date(v+"T12:00:00");
+    const dow=d.getDay();
+    if(dow===0||dow===1){state.error="Baran Blü recibe reservas de martes a sábado.";state.fecha="";state.fechaLabel="";renderReserva();return;}
+    if(fechaCerrada(v)){state.error="El restaurante estará cerrado en esa fecha. Selecciona otro día.";state.fecha="";state.fechaLabel="";renderReserva();return;}
+    state.error="";state.fecha=v;state.fechaLabel=etiquetaFecha(v);state.espacio="";state.disponibilidad={};renderReserva();cargarDisponibilidad();
+  };
   document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{state.hora=b.dataset.h;state.espacio="";state.disponibilidad={};renderReserva();cargarDisponibilidad();});
   document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{if(!b.classList.contains("off")){state.espacio=b.dataset.s;renderReserva();}});
   document.getElementById("next2").onclick=()=>setStep(3);
